@@ -38,7 +38,7 @@ java -jar BatBot161.jar  4  2
 java -jar BatBot161.jar  4  3  
 
 
-When you run the app, first make sure the battle is setup in terminal. You can then press the start battle button and the app should join the battle. You can move with the joysticks, fire with the fire button, scan with the scan button, and send noop with the noop button.
+When you run the app, first make sure the battle is setup in terminal. You can then press the start battle button and the app should join the battle. You can move with the joysticks, fire with the fire buttons in the joystick grid, scan with the scan button, and send noop with the noop button.
 
 Anything that doesn't work:
 The movement, scan, noop, and firing work but I haven't been able to make hunt mode actually functional. 
