@@ -212,33 +212,24 @@ public class ClientFragment extends Fragment {
                 while (binding.huntSwitch.isChecked()) {
                     updateBattleLog("Hunt mode loop running...");
 
-                    // Scan for the closest enemy
-                    String closestEnemyDirection = findClosestEnemy();
-                    if (closestEnemyDirection != null) {
-                        // Log and send the movement command towards the closest enemy
-                        updateBattleLog("Moving towards enemy at: " + closestEnemyDirection);
-                        sendMoveCommand("move " + closestEnemyDirection);
-
-                        // Calculate the firing angle and fire
-                        int angle = calculateFiringAngle(closestEnemyDirection);
-                        sendFireCommand(angle);
-                        updateBattleLog("Firing at enemy at angle: " + angle);
+                    // Move up and right while firing
+                    if (moveUp) {
+                        sendMoveCommand("move 0 -1"); // Move up
+                        updateBattleLog("Moving up");
                     } else {
-                        // Default movement if no enemies are found
-                        if (moveUp) {
-                            sendMoveCommand("move 0 -1"); // Move up
-                            updateBattleLog("Moving up");
-                        } else {
-                            sendMoveCommand("move 1 0"); // Move right
-                            updateBattleLog("Moving right");
-                        }
-                        moveUp = !moveUp; // Alternate movement
+                        sendMoveCommand("move 1 0"); // Move right
+                        updateBattleLog("Moving right");
                     }
 
-                    // Collect power-ups if available
-                    collectPowerUps();
+                    // Fire continuously
+                    sendFireCommand(90); // You can change the angle or use logic to fire in different directions
+                    updateBattleLog("Firing at angle: 90");
 
-                    Thread.sleep(1000); // Allow time for server responses
+                    // Alternate movement direction
+                    moveUp = !moveUp;
+
+                    // Sleep to avoid too frequent commands
+                    Thread.sleep(1000); // Adjust time for desired speed
                 }
             } catch (InterruptedException e) {
                 updateBattleLog("Hunt mode interrupted");
@@ -263,9 +254,9 @@ public class ClientFragment extends Fragment {
 
     private String findClosestEnemy() {
         try {
-            sendCommand("scan");
+            sendCommand("scan"); // Trigger the scan
             long startTime = System.currentTimeMillis();
-            String line = null;
+            String line;
             double closestDistance = Double.MAX_VALUE;
             String closestDirection = null;
 
@@ -294,7 +285,7 @@ public class ClientFragment extends Fragment {
         } catch (Exception e) {
             updateBattleLog("Error in scan or finding closest enemy: " + e.getMessage());
         }
-        return null;
+        return null; // Return null if no enemy found
     }
 
     private void collectPowerUps() {
@@ -310,8 +301,10 @@ public class ClientFragment extends Fragment {
                     int x = Integer.parseInt(parts[3]); // X-coordinate
                     int y = Integer.parseInt(parts[4]); // Y-coordinate
 
-                    if (type != 3) { // Avoid explosive power-ups
+                    // Avoid collecting explosive power-ups
+                    if (type != 3) {
                         sendMoveCommand("move " + x + " " + y); // Move towards power-up
+                        updateBattleLog("Moving towards power-up at: " + x + "," + y);
                     }
                 }
             }
@@ -319,4 +312,5 @@ public class ClientFragment extends Fragment {
             updateBattleLog("Error collecting power-ups: " + e.getMessage());
         }
     }
+
 }
