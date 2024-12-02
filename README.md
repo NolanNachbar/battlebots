@@ -1,8 +1,8 @@
 # Program # 6
 Name:  
-Cosc 5730 or 4730
+Cosc 4730
 
-Description:  (how to run the program, phone/emulator screen size, android version ie 10.0)
+Description:  
 To run the app, clone the repo and open the app directory in Android Studio. If the app doesn't automatically configure, click the add configuration button on the top of the Android Studio window, click edit configuration, and click on the Android app. Change the module from to mp_program4-NolanNachbar.app.main. Wait for the app gradle to configure, setup the device emulater, and build the app. The app should run from there.
 
 I used a pixel 8 pro API 35 simulator with a 6.7" screen in portrait mode for developing the project.
