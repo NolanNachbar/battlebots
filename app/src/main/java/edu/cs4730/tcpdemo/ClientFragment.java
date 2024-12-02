@@ -45,8 +45,6 @@ public class ClientFragment extends Fragment {
             doNetwork stuff = new doNetwork();
             myNet = new Thread(stuff);
             myNet.start();
-
-
         });
 
         // Joystick Movement Buttons
@@ -72,25 +70,67 @@ public class ClientFragment extends Fragment {
         return binding.getRoot();
     }
 
-    // General socket command sending method
     private void sendCommand(final String command) {
         new Thread(() -> {
             try {
-                // Only send command if the socket and streams are available
                 if (out != null && !socket.isClosed()) {
-                    out.println(command);  // Send command
-                    String response = in.readLine();  // Read server's response
-                    updateBattleLog(response);
+                    out.println(command);  // Send the command to the server
+                    // If the command starts with "scan", we want to process it separately
+                    if (command.startsWith("scan")) {
+                        // Handle the scan response in a different way to avoid blocking
+                        handleScan();
+                    } else {
+                        // For other commands, we just read the response and log it
+                        String response = in.readLine();
+                        updateBattleLog("Server response: " + response);
+                    }
                 } else {
                     updateBattleLog("No active connection");
                 }
             } catch (Exception e) {
-                updateBattleLog("Error sending command");
+                updateBattleLog("Error sending command: " + e.getMessage());
             }
         }).start();
     }
 
+    private void handleScan() {
+        new Thread(() -> {
+            try {
+                String line;
+                long startTime = System.currentTimeMillis();
+                while (System.currentTimeMillis() - startTime < 2000) {  // 2 seconds timeout
+                    if (in.ready()) {
+                        line = in.readLine();
+                        updateBattleLog("Scan response: " + line);  // Log each line of the scan response
+                        if ("scan done".equals(line)) {
+                            break;  // Exit scan when the scan is done
+                        }
+                        if (line.startsWith("scan bot")) {
+                            // Process bot information (if needed)
+                            String[] parts = line.split(" ");
+                            int x = Integer.parseInt(parts[3]);
+                            int y = Integer.parseInt(parts[4]);
+                            // Handle bot position here, like storing or calculating distance
+                        }
+                        if (line.startsWith("scan powerup")) {
+                            // Process power-up information (if needed)
+                            String[] parts = line.split(" ");
+                            int type = Integer.parseInt(parts[2]);
+                            int x = Integer.parseInt(parts[3]);
+                            int y = Integer.parseInt(parts[4]);
+                            // Handle power-up here
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                updateBattleLog("Error processing scan response: " + e.getMessage());
+            }
+        }).start();
+    }
+
+
     private void sendMoveCommand(String command) {
+        updateBattleLog("Sending move command: " + command);
         sendCommand(command);
     }
 
@@ -163,22 +203,39 @@ public class ClientFragment extends Fragment {
         }
     }
 
+
     private void startHuntMode() {
         new Thread(() -> {
+            boolean moveUp = true;
             try {
+                updateBattleLog("Hunt mode activated");
                 while (binding.huntSwitch.isChecked()) {
-                    // Scan the environment
-                    String closestEnemyDirection = findClosestEnemy();
+                    updateBattleLog("Hunt mode loop running...");
 
+                    // Scan for the closest enemy
+                    String closestEnemyDirection = findClosestEnemy();
                     if (closestEnemyDirection != null) {
-                        // Move and fire strategically
+                        // Log and send the movement command towards the closest enemy
+                        updateBattleLog("Moving towards enemy at: " + closestEnemyDirection);
                         sendMoveCommand("move " + closestEnemyDirection);
-                        sendFireCommand(calculateFiringAngle(closestEnemyDirection));
+
+                        // Calculate the firing angle and fire
+                        int angle = calculateFiringAngle(closestEnemyDirection);
+                        sendFireCommand(angle);
+                        updateBattleLog("Firing at enemy at angle: " + angle);
                     } else {
-                        sendCommand("noop");
+                        // Default movement if no enemies are found
+                        if (moveUp) {
+                            sendMoveCommand("move 0 -1"); // Move up
+                            updateBattleLog("Moving up");
+                        } else {
+                            sendMoveCommand("move 1 0"); // Move right
+                            updateBattleLog("Moving right");
+                        }
+                        moveUp = !moveUp; // Alternate movement
                     }
 
-                    // Collect power-ups
+                    // Collect power-ups if available
                     collectPowerUps();
 
                     Thread.sleep(1000); // Allow time for server responses
@@ -187,6 +244,11 @@ public class ClientFragment extends Fragment {
                 updateBattleLog("Hunt mode interrupted");
             }
         }).start();
+    }
+
+    private void stopHuntMode() {
+        updateBattleLog("Hunt mode deactivated");
+        sendCommand("noop"); // Send noop command to stop
     }
 
     private int calculateFiringAngle(String enemyDirection) {
@@ -199,35 +261,38 @@ public class ClientFragment extends Fragment {
         return (int) angle;
     }
 
-
-    private void stopHuntMode() {
-        // Optionally, stop any ongoing tasks or reset the bot's state
-        sendCommand("noop");
-    }
-
     private String findClosestEnemy() {
         try {
             sendCommand("scan");
-            String line;
+            long startTime = System.currentTimeMillis();
+            String line = null;
             double closestDistance = Double.MAX_VALUE;
             String closestDirection = null;
 
-            while (!(line = in.readLine()).equals("scan done")) {
-                if (line.startsWith("scan bot")) {
-                    String[] parts = line.split(" ");
-                    int x = Integer.parseInt(parts[3]); // X-coordinate
-                    int y = Integer.parseInt(parts[4]); // Y-coordinate
+            while (System.currentTimeMillis() - startTime < 2000) { // Timeout after 2 seconds
+                if (in.ready()) {
+                    line = in.readLine();
+                    updateBattleLog("Scan response: " + line); // Log scan response
+                    if ("scan done".equals(line)) {
+                        break; // Exit loop if the scan is complete
+                    }
+                    if (line.startsWith("scan bot")) {
+                        String[] parts = line.split(" ");
+                        int x = Integer.parseInt(parts[3]); // X-coordinate
+                        int y = Integer.parseInt(parts[4]); // Y-coordinate
 
-                    double distance = Math.sqrt(x * x + y * y); // Distance formula
-                    if (distance < closestDistance) {
-                        closestDistance = distance;
-                        closestDirection = x + " " + y;
+                        double distance = Math.sqrt(x * x + y * y); // Calculate distance
+                        updateBattleLog("Found bot at: " + x + "," + y + " with distance: " + distance);
+                        if (distance < closestDistance) {
+                            closestDistance = distance;
+                            closestDirection = x + " " + y;
+                        }
                     }
                 }
             }
             return closestDirection;
         } catch (Exception e) {
-            updateBattleLog("Error finding closest enemy: " + e.getMessage());
+            updateBattleLog("Error in scan or finding closest enemy: " + e.getMessage());
         }
         return null;
     }
@@ -238,6 +303,7 @@ public class ClientFragment extends Fragment {
             String line;
 
             while (!(line = in.readLine()).equals("scan done")) {
+                updateBattleLog("Scan response: " + line); // Log scan response
                 if (line.startsWith("scan powerup")) {
                     String[] parts = line.split(" ");
                     int type = Integer.parseInt(parts[2]);
@@ -253,5 +319,4 @@ public class ClientFragment extends Fragment {
             updateBattleLog("Error collecting power-ups: " + e.getMessage());
         }
     }
-
 }
